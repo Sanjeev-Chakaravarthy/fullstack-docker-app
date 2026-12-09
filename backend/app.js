@@ -1,20 +1,21 @@
 const express = require('express');
 const { Client } = require('pg');
 const app = express();
-const port = 5001;
+const port = Number(process.env.PORT || 5001);
+
+const requiredEnv = ['DB_USER', 'DB_PASSWORD', 'DB_NAME'];
+const missingEnv = requiredEnv.filter((name) => !process.env[name]);
+if (missingEnv.length) {
+  throw new Error(`Missing required database environment variables: ${missingEnv.join(', ')}`);
+}
 
 const dbClient = new Client({
   host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'postgres',
-  database: process.env.DB_NAME || 'testdb',
-  port: process.env.DB_PORT || 5432,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  port: Number(process.env.DB_PORT || 5432),
 });
-
-dbClient
-  .connect()
-  .then(() => console.log('Connected to Postgres'))
-  .catch((err) => console.error('Failed to connect to Postgres', err));
 
 app.get('/api', async (req, res) => {
   try {
@@ -26,6 +27,15 @@ app.get('/api', async (req, res) => {
   }
 });
 
-app.listen(port, () => {
-  console.log(`Backend listening at http://localhost:${port}`);
+async function start() {
+  await dbClient.connect();
+  console.log('Connected to Postgres');
+  app.listen(port, () => {
+    console.log(`Backend listening at http://localhost:${port}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Failed to start backend:', err.message);
+  process.exit(1);
 });
